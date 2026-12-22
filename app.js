@@ -155,7 +155,7 @@
     var l = konto.lizenz;
     if (!l || !l.gueltig) h += '<div class="warnung"><b>Keine gültige Lizenz.</b> ' + (konto.org.ist_inhaber ? '<a href="#/konto">Jetzt verlängern</a>' : 'Bitte wenden Sie sich an Ihren Teamleiter.') + '</div>';
     else if (l.plan === 'test') h += '<div class="hinweis">🎁 Kostenlose Testphase – noch <b>' + tageBis(l.ende) + ' Tage</b>. ' + (konto.org.ist_inhaber ? '<a href="#/konto">Lizenz ansehen</a>' : '') + '</div>';
-    else if (tageBis(l.ende) <= 30) h += '<div class="warnung">Ihre Lizenz läuft in ' + tageBis(l.ende) + ' Tagen ab. ' + (konto.org.ist_inhaber ? '<a href="#/konto">Verlängern (15 % Rabatt)</a>' : '') + '</div>';
+    else if (tageBis(l.gueltig_bis_inkl_verlaengerung || l.ende) <= 30) h += '<div class="warnung">Ihre Lizenz läuft in ' + tageBis(l.gueltig_bis_inkl_verlaengerung || l.ende) + ' Tagen ab. ' + (konto.org.ist_inhaber ? '<a href="#/konto">Verlängern (15 % Rabatt)</a>' : '') + '</div>';
     if (konto.org.vertragsende) h += '<div class="warnung">Vertrag endet am ' + datum(konto.org.vertragsende) + '. Danach 30 Tage Download, dann werden alle Daten gelöscht.</div>';
     return h;
   }

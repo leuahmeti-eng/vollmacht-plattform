@@ -324,10 +324,13 @@
             f.textContent = (res && res.fehler) || 'Der Widerruf konnte nicht gesendet werden. Bitte erneut versuchen.';
             return;
           }
+          var obenKarte = el.querySelector('.karte.dok');
+          if (obenKarte) obenKarte.style.display = 'none';
           bereich.className = 'karte fertig';
-          bereich.innerHTML = '<div class="haken">✓</div><h2>Widerruf eingegangen</h2><p style="line-height:1.5">Ihre Vollmacht ist widerrufen. ' +
-            esc(bev.name || 'Der Bevollmächtigte') + ' wurde benachrichtigt.</p>';
-          bereich.scrollIntoView({ behavior: 'smooth' });
+          bereich.innerHTML = '<div class="haken">✓</div><h2>Widerruf eingegangen</h2><p style="line-height:1.5">Ihre Vollmacht ist ab sofort widerrufen. ' +
+            esc(bev.name || 'Der Bevollmächtigte') + (res.gemailt ? ' wurde per E-Mail benachrichtigt' : ' sieht den Widerruf in seiner Übersicht') +
+            ' und darf nicht mehr in Ihrem Namen handeln.</p>';
+          window.scrollTo(0, 0);
         });
       };
       bereich.scrollIntoView({ behavior: 'smooth' });
