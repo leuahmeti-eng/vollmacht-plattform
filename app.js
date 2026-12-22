@@ -344,6 +344,27 @@
   }
   function bevAnzeigename() { return (konto.profil.firma || '').trim() || konto.profil.name; }
 
+  function mailDaten(v, art) {
+    var p = konto.profil;
+    return window.mailVorlage({
+      art: art === 'erinnern' ? 'erinnern' : 'neu', kunde: v.kunde_name, link: signLink(v.code),
+      gueltigBis: v.gueltig_bis ? datum(v.gueltig_bis) : '',
+      bev: { name: bevAnzeigename(), person: (p.firma || '').trim() ? p.name : '', strasse: p.strasse, plz_ort: p.plz_ort, telefon: p.telefon },
+      signatur: p.signatur || '',
+      logoUrl: konto.profil.hat_logo ? C.SUPABASE_URL + '/functions/v1/vollmacht?logo=' + v.code : '',
+    });
+  }
+  async function schoenKopieren(v, art, knopf) {
+    var m = mailDaten(v, art);
+    try {
+      if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw new Error('alt');
+      await navigator.clipboard.write([new window.ClipboardItem({
+        'text/html': new Blob([m.html], { type: 'text/html' }), 'text/plain': new Blob([m.text], { type: 'text/plain' }),
+      })]);
+      var t = knopf.textContent; knopf.textContent = 'Kopiert ✓ – jetzt in die E-Mail einfügen'; setTimeout(function () { knopf.textContent = t; }, 2500);
+    } catch (x) { kopieren(m.text, knopf); }
+    return m;
+  }
   function teilenHtml(v, art) {
     var link = signLink(v.code);
     var txt = art === 'erinnern' ? erinnerung : nachricht;
@@ -351,30 +372,43 @@
     var tel = v.kunde_telefon;
     var waUrl = 'https://wa.me/' + (tel ? telefonWa(tel) : '') + '?text=' + encodeURIComponent(wa);
     var smsUrl = 'sms:' + (tel ? String(tel).replace(/[^\d+]/g, '') : '') + '?&body=' + encodeURIComponent(sms);
-    var mailUrl = 'mailto:' + encodeURIComponent(v.kunde_email || '') + '?subject=' + encodeURIComponent(art === 'erinnern' ? 'Erinnerung: Ihre Vollmacht' : 'Ihre Vollmacht zum Unterschreiben') + '&body=' + encodeURIComponent(sms);
+    var m = mailDaten(v, art);
+    var mailUrl = 'mailto:' + encodeURIComponent(v.kunde_email || '') + '?subject=' + encodeURIComponent(m.betreff) + '&body=' + encodeURIComponent(m.text);
     return '<div class="teilen">' +
       '<a class="knopf wa" data-weg="whatsapp" href="' + esc(waUrl) + '" target="_blank" rel="noopener">WhatsApp</a>' +
-      '<a class="knopf sms" data-weg="sms" href="' + esc(smsUrl) + '">SMS</a>' +
-      '<a class="knopf mail" data-weg="mailprogramm" href="' + esc(mailUrl) + '">E-Mail</a>' +
+      '<a class="knopf sms" data-weg="sms" href="' + esc(smsUrl) + '">SMS</a></div>' +
+      '<div class="teilen">' +
+      (v.kunde_email ? '<button class="knopf mail" type="button" data-servermail>✉️ Schöne E-Mail senden</button>'
+        : '<button class="knopf mail" type="button" disabled title="Keine E-Mail-Adresse beim Kunden">✉️ Schöne E-Mail senden</button>') +
+      '<button class="knopf zwei" type="button" data-schoen>Schön kopieren (für E-Mail)</button>' +
+      '<a class="knopf zwei" data-weg="mailprogramm" href="' + esc(mailUrl) + '">Mailprogramm (nur Text)</a>' +
       '<button class="knopf zwei" type="button" data-kopie>Link kopieren</button></div>' +
-      (art === 'erinnern' && v.kunde_email ? '<button class="knopf zwei" style="width:100%;margin-top:10px" type="button" data-servermail>Automatische Erinnerungs-Mail an ' + esc(v.kunde_email) + ' senden</button>' : '') +
-      '<div class="linkfeld"><input readonly value="' + esc(link) + '"></div><div class="fehler" data-tf></div>';
+      '<div class="reihe" style="margin-top:8px"><button class="knopf klein zwei" type="button" data-vorschau>👁 E-Mail-Vorschau</button>' +
+      (v.kunde_email ? '<span class="klein">geht an ' + esc(v.kunde_email) + '</span>' : '<span class="klein">Für „Schöne E-Mail senden“ beim Kunden eine E-Mail-Adresse eintragen.</span>') + '</div>' +
+      '<div class="linkfeld"><input readonly value="' + esc(link) + '"></div><div class="fehler" data-tf></div><div class="ok" data-tok></div>';
   }
   function teilenAktivieren(root, v, art) {
     $('[data-kopie]', root).onclick = function () { kopieren(art === 'erinnern' ? erinnerung(v.kunde_name, signLink(v.code), bevAnzeigename()) : signLink(v.code), this); if (art === 'erinnern') zaehlen('link'); };
-    if (art === 'erinnern') {
-      $$('[data-weg]', root).forEach(function (a) { a.addEventListener('click', function () { zaehlen(a.getAttribute('data-weg')); }); });
-      var sm = $('[data-servermail]', root);
-      if (sm) sm.onclick = async function () {
-        sm.disabled = true; sm.textContent = 'Wird gesendet …';
-        var r = await sb.functions.invoke('vollmacht', { body: { aktion: 'erinnern', id: v.id } });
-        var fehler = r.error ? await funktionsFehler(r) : (r.data && r.data.fehler);
-        if (fehler) { $('[data-tf]', root).textContent = fehler; sm.disabled = false; sm.textContent = 'Erneut versuchen'; return; }
-        sm.textContent = 'Erinnerung gesendet ✓';
-        dashboardListe();
-      };
-    }
+    $('[data-schoen]', root).onclick = function () { schoenKopieren(v, art, this); if (art === 'erinnern') zaehlen('kopie'); };
+    $('[data-vorschau]', root).onclick = function () { mailVorschau(mailDaten(v, art)); };
+    if (art === 'erinnern') $$('[data-weg]', root).forEach(function (a) { a.addEventListener('click', function () { zaehlen(a.getAttribute('data-weg')); }); });
+    var sm = $('[data-servermail]', root);
+    if (sm) sm.onclick = async function () {
+      sm.disabled = true; var alt = sm.textContent; sm.textContent = 'Wird gesendet …';
+      $('[data-tf]', root).textContent = ''; $('[data-tok]', root).textContent = '';
+      var r = await sb.functions.invoke('vollmacht', { body: { aktion: art === 'erinnern' ? 'erinnern' : 'senden', id: v.id } });
+      var fehler = r.error ? await funktionsFehler(r) : (r.data && r.data.fehler);
+      if (fehler) { $('[data-tf]', root).textContent = fehler; sm.disabled = false; sm.textContent = alt; return; }
+      sm.textContent = 'Gesendet ✓'; $('[data-tok]', root).textContent = 'E-Mail an ' + v.kunde_email + ' gesendet.';
+      dashboardListe();
+    };
     function zaehlen(weg) { sb.rpc('vollmacht_erinnert', { p_id: v.id, p_weg: weg }).then(function () { setTimeout(dashboardListe, 800); }); }
+  }
+  function mailVorschau(m) {
+    var md = modal('<h2>E-Mail-Vorschau</h2><p class="klein"><b>Betreff:</b> ' + esc(m.betreff) + '</p>' +
+      '<iframe sandbox="" style="width:100%;height:520px;border:1px solid var(--linie);border-radius:10px;background:#eef1f5"></iframe>' +
+      '<div class="reihe" style="justify-content:flex-end;margin-top:12px"><button class="knopf" data-zu>Schließen</button></div>', true);
+    $('iframe', md).srcdoc = m.html;
   }
   async function funktionsFehler(r) {
     try { var j = await r.error.context.json(); return j.fehler || r.error.message; } catch (x) { return fehlerText(r.error); }
@@ -411,7 +445,7 @@
       var r = await sb.from('vollmachten').insert({
         kunde_name: $('#kName').value.trim(), kunde_telefon: $('#kTel').value.trim(), kunde_strasse: $('#kStr').value.trim(),
         kunde_plz_ort: $('#kOrt').value.trim(), kunde_email: $('#kMail').value.trim(), zusatzdaten: zusatz,
-      }).select('id, code, kunde_name, kunde_telefon, kunde_email').single();
+      }).select('id, code, kunde_name, kunde_telefon, kunde_email, gueltig_bis').single();
       k.disabled = false;
       if (r.error) { fe.textContent = fehlerText(r.error); return; }
       this.reset();
@@ -529,6 +563,9 @@
       '<div class="reihe"><div id="logoVor" style="min-height:60px;display:flex;align-items:center">' + (logo ? '<img src="' + esc(logo) + '" style="max-height:60px;max-width:240px">' : '<span class="klein">Kein Logo – dann steht dein Name groß im Kopf.</span>') + '</div>' +
       '<label class="knopf zwei klein" style="cursor:pointer">Logo wählen<input type="file" id="logoDatei" accept="image/png,image/jpeg" style="display:none"></label>' +
       (logo ? '<button type="button" class="knopf zwei klein" id="logoWeg">Logo entfernen</button>' : '') + '</div>' +
+      '<h3 style="margin-top:20px">E-Mail-Signatur</h3><p class="klein">Name, Firma, Adresse, Telefon und Logo kommen automatisch in jede E-Mail. Hier kannst du Zusatzzeilen ergänzen, z. B. Website, Öffnungszeiten oder Instagram (max. 8 Zeilen).</p>' +
+      '<textarea id="pSig" maxlength="1000" style="min-height:90px" placeholder="www.energiemitleo.de&#10;Mo–Fr 9–18 Uhr">' + esc(p.signatur || '') + '</textarea>' +
+      '<button type="button" class="knopf klein zwei" id="sigVor" style="margin-top:8px">👁 Vorschau der E-Mail</button>' +
       '<h3 style="margin-top:20px">Zusätzliche Felder in der Vollmacht</h3><p class="klein">Eingeschaltete Felder erscheinen beim Anlegen und auf der Vollmacht.</p>' +
       Object.keys(ZUSATZ).map(function (k) { return '<label class="check"><input type="checkbox" data-zf="' + k + '"' + (zf.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(ZUSATZ[k]) + '</span></label>'; }).join('') +
       '<button class="knopf gross" type="submit">Speichern</button><div class="fehler" id="pfe"></div><div class="ok" id="pok"></div></form></div>' +
@@ -555,12 +592,18 @@
       };
       img.src = URL.createObjectURL(f);
     };
+    $('#sigVor').onclick = function () {
+      mailVorschau(window.mailVorlage({ art: 'neu', kunde: 'Max Mustermann', link: C.APP_URL + '?k=BEISPIEL00', gueltigBis: datum(new Date(Date.now() + 30 * 864e5).toISOString()),
+        bev: { name: ($('#pFirma').value.trim() || $('#pName').value.trim()), person: $('#pFirma').value.trim() ? $('#pName').value.trim() : '', strasse: $('#pStr').value.trim(), plz_ort: $('#pOrt').value.trim(), telefon: $('#pTel').value.trim() },
+        signatur: $('#pSig').value, logoUrl: neuesLogo !== undefined ? (neuesLogo || '') : (logo || '') }));
+    };
     if ($('#logoWeg')) $('#logoWeg').onclick = function () { neuesLogo = null; $('#logoVor').innerHTML = '<span class="klein">Logo wird beim Speichern entfernt.</span>'; };
     $('#pf').onsubmit = async function (e) {
       e.preventDefault(); $('#pfe').textContent = ''; $('#pok').textContent = '';
       var upd = {
         name: $('#pName').value.trim(), firma: $('#pFirma').value.trim(), strasse: $('#pStr').value.trim(), plz_ort: $('#pOrt').value.trim(),
         telefon: $('#pTel').value.trim(), empfaenger_email: $('#pMail').value.trim(),
+        signatur: $('#pSig').value.trim(),
         zusatzfelder: $$('[data-zf]').filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-zf'); }),
       };
       if (neuesLogo !== undefined) upd.logo = neuesLogo;
