@@ -11,6 +11,7 @@
     ['Auskunft erlaubt', 'Meine Netzbetreiber und Energielieferanten dürfen dem Bevollmächtigten im Rahmen dieser Vollmacht Auskunft geben. Ich entbinde sie insoweit von ihrer Verschwiegenheitspflicht.'],
     ['Spartipps', 'Ich bin einverstanden, vom Bevollmächtigten über weitere Einsparmöglichkeiten informiert zu werden.']
   ];
+  var PUNKTE_PRIVAT = [PUNKTE[0], PUNKTE[1], ['Bestehende Verträge kündigen', 'Er darf in meinem Namen meine bestehenden Energielieferverträge kündigen und dafür alle nötigen Erklärungen abgeben und entgegennehmen. Neue Lieferverträge schließe ich selbst ab.'], PUNKTE[3], PUNKTE[4]];
   var ZUSATZ = [
     ['zaehler_strom', 'Zählernr. Strom'], ['zaehler_gas', 'Zählernr. Gas'], ['malo_id', 'Marktlokations-ID'],
     ['geburtsdatum', 'Geburtsdatum'], ['kundennummer', 'Kundennr. Versorger'], ['vertragskonto', 'Vertragskonto']
@@ -49,12 +50,29 @@
       });
     }).catch(function () { return { fehler: 'Keine Verbindung. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.' }; });
   }
+  // Branding des Vertrieblers (Farben, Rahmen) auf die Seite anwenden
+  function hex(h, ersatz) { return /^#[0-9a-f]{6}$/i.test(String(h || '')) ? h : ersatz; }
+  function designAnwenden(d) {
+    var ds = (d.bev && d.bev.design) || {};
+    var a = hex(ds.akzent, '#0F8A7E'), n = hex(ds.dunkel, '#0B2238');
+    var root = document.documentElement.style;
+    root.setProperty('--teal', a); root.setProperty('--navy', n);
+    root.setProperty('--teal2', a + '1f');
+  }
+  function rahmenStil(d) {
+    var r = ((d.bev && d.bev.design) || {}).rahmen;
+    if (r === 'duenn') return ' style="border:1px solid #cdd5df"';
+    if (r === 'akzent') return ' style="border:2.5px solid var(--teal)"';
+    if (r === 'doppelt') return ' style="border:3px double var(--teal);outline:1px solid var(--teal);outline-offset:4px"';
+    return '';
+  }
   function bevKopf(d) {
     var bev = d.bev || {};
+    var ut = ((bev.design || {}).untertitel || 'Energieversorgung');
     var marke = d.logo && /^data:image\/(png|jpeg);base64,/.test(d.logo)
       ? '<img src="' + esc(d.logo) + '" alt="' + esc(bev.name) + '">'
       : '<b style="font-size:19px;color:var(--navy)">' + esc(bev.name) + '</b>';
-    return '<div class="dkopf"><div>' + marke + '</div><div class="t" style="margin-left:auto"><b>Vollmacht</b><span>ENERGIEVERSORGUNG</span></div></div><div class="akz"></div>';
+    return '<div class="dkopf"><div>' + marke + '</div><div class="t" style="margin-left:auto"><b>Vollmacht</b><span>' + esc(ut.toUpperCase()) + '</span></div></div><div class="akz"></div>';
   }
   function kontaktText(bev) {
     bev = bev || {};
@@ -122,14 +140,16 @@
 
     el.innerHTML = '<div style="max-width:760px;margin:0 auto">' +
       '<div id="formular">' +
+      ((bev.design || {}).begruessung ? '<div class="karte" style="border-left:4px solid var(--teal)"><p style="margin:0;line-height:1.5;white-space:pre-line">' + esc(bev.design.begruessung) + '</p><p class="klein" style="margin:6px 0 0">' + esc(bev.person || bev.name) + '</p></div>' : '') +
       '<div class="karte"><h2>1. Vollmacht lesen</h2><p class="klein" style="font-size:14px;margin:0">Bitte prüfen Sie Ihre Daten. Bei Fehlern melden Sie sich bitte bei ' + kontaktText(bev) + '.</p></div>' +
-      '<div class="karte dok">' + bevKopf(d) +
-      '<p>' + esc(EINLEITUNG) + '</p>' +
+      '<div class="karte dok"' + rahmenStil(d) + '>' + bevKopf(d) +
+      '<p>' + esc(EINLEITUNG.replace(/bestehenden und zukünftigen Lieferstellen\.$/, '')) + '<b>bestehenden und zukünftigen Lieferstellen</b>.</p>' +
       '<div class="boxen2"><div class="dbox"><div class="bt">Vollmachtgeber (Kunde)</div><table>' + kundeRows + '</table></div>' +
       '<div class="dbox ak"><div class="bt">Bevollmächtigter</div><table>' + bevRows + '</table></div></div>' +
       '<h3 style="margin:18px 0 6px">Was die Vollmacht erlaubt</h3>' +
-      PUNKTE.map(function (p, i) { return '<div class="punkt"><div class="n">' + (i + 1) + '</div><div><b>' + esc(p[0]) + '</b><br>' + esc(p[1]) + '</div></div>'; }).join('') +
+      (d.kundentyp === 'privat' ? PUNKTE_PRIVAT : PUNKTE).map(function (p, i) { return '<div class="punkt"><div class="n">' + (i + 1) + '</div><div><b>' + esc(p[0]) + '</b><br>' + esc(p[1]) + '</div></div>'; }).join('') +
       '<div class="widerruf"><b>Widerruf:</b> Ich kann diese Vollmacht jederzeit in Textform widerrufen (z. B. per SMS, WhatsApp oder Brief) an: ' + widerrufAn + '</div>' +
+      ((bev.design || {}).fusszeile ? '<p class="klein" style="text-align:center;margin:14px 0 0">' + esc(bev.design.fusszeile) + '</p>' : '') +
       '</div>' +
       '<div class="karte"><h2>2. Unterschreiben</h2>' +
       '<label class="feld" for="ort">Ort</label><input type="text" id="ort" maxlength="80" autocomplete="address-level2" value="' + esc(ortVorschlag) + '">' +
@@ -338,7 +358,7 @@
   }
 
   // ---------- Einstieg ----------
-  window.zeigeUnterschrift = async function (code, el) {
+  window.zeigeUnterschrift = async function (code, el, linkName) {
     el.innerHTML = '<div class="laden">Vollmacht wird geladen …</div>';
     var d = null;
     try {
@@ -350,6 +370,9 @@
       return;
     }
     d = d || { status: 'ungueltig' };
+    // Link mit Namen (…/name/CODE): Name muss zum Absender passen
+    if (linkName && d.bev && (d.bev.link_name || '') !== linkName) d = { status: 'ungueltig' };
+    designAnwenden(d);
     var bev = d.bev || {};
     switch (d.status) {
       case 'offen': zeigeOffen(el, code, d); break;

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/* Basis-Pfad setzen, damit auch Links wie …/firmenname/CODE funktionieren */
+(function () { var r = /github\.io$/.test(location.hostname) ? '/vollmacht-plattform/' : '/'; document.write('<base href="' + r + '">'); window.APP_ROOT = location.origin + r; })();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vollmacht mit Leo</title>
+<meta name="description" content="Vollmachten für Energievertriebler – per Link verschicken, Kunde unterschreibt mit dem Finger.">
+<meta name="theme-color" content="#0B2238">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vollmacht">
+<style>
+:root{--navy:#0B2238;--teal:#0F8A7E;--teal2:#e7f5f3;--amber:#F5A524;--grau:#5b6573;--linie:#dbe2ea;--bg:#eef1f5;--rot:#b42318;--rad:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:#1b2430;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+a{color:var(--teal)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border:1px solid #c8cfd8;border-radius:10px;background:#fff;color:#1b2430}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:-1px;border-color:var(--teal)}
+textarea{min-height:110px;resize:vertical}
+label.feld{display:block;font-weight:600;margin:12px 0 5px;font-size:14px}
+.klein{font-size:13px;color:var(--grau)}
+.testband{background:var(--amber);color:#3d2a00;text-align:center;font-size:12.5px;font-weight:700;padding:5px 8px}
+header.leiste{background:var(--navy);color:#fff;position:sticky;top:0;z-index:50}
+.leiste .innen{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 16px}
+.marke{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:17px;letter-spacing:.2px}
+.marke img{width:34px;height:34px;border-radius:9px}
+.marke small{display:block;font-weight:600;font-size:10.5px;color:#9fd9d1;letter-spacing:1.5px;text-transform:uppercase}
+.nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.nav a{color:#d7e3ef;text-decoration:none;padding:8px 11px;border-radius:9px;font-weight:600;font-size:14px}
+.nav a.aktiv,.nav a:hover{background:rgba(255,255,255,.1);color:#fff}
+.menue{display:none;margin-left:auto;background:none;border:0;color:#fff;font-size:24px;padding:4px 8px}
+main{max-width:1080px;margin:0 auto;padding:18px 16px 90px}
+.karte{background:#fff;border-radius:var(--rad);box-shadow:0 1px 3px rgba(11,34,56,.08);padding:18px;margin-bottom:14px}
+.karte h2{margin:0 0 12px;font-size:19px;color:var(--navy)}
+.karte h3{margin:0 0 8px;font-size:16px;color:var(--navy)}
+h1{color:var(--navy);font-size:24px;margin:4px 0 14px}
+.knopf{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--teal);color:#fff;border:0;border-radius:11px;font-weight:700;padding:12px 18px;font-size:15px;text-decoration:none}
+.knopf:disabled{background:#9aa6b4;cursor:default}
+.knopf.gross{width:100%;padding:15px;font-size:16.5px}
+.knopf.zwei{background:#eef1f5;color:var(--navy)}
+.knopf.rot{background:#fdecea;color:var(--rot)}
+.knopf.amber{background:var(--amber);color:#2b1d00}
+.knopf.klein{padding:8px 12px;font-size:13.5px;border-radius:9px}
+.reihe{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.zwei-sp{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.fehler{color:var(--rot);font-weight:600;margin-top:10px;min-height:1px;white-space:pre-line}
+.ok{color:var(--teal);font-weight:600;margin-top:10px}
+.hinweis{background:var(--teal2);border-radius:11px;padding:11px 13px;font-size:14px;line-height:1.45;margin:10px 0}
+.warnung{background:#fff4e0;border:1px solid #f2d9a0;border-radius:11px;padding:11px 13px;font-size:14px;line-height:1.45;margin:10px 0}
+.gefahr{background:#fdecea;border:1px solid #f5c2bd;border-radius:11px;padding:11px 13px;font-size:14px;line-height:1.45;margin:10px 0;color:#7a1a12}
+.check{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:14.5px;line-height:1.45}
+.check input{width:21px;height:21px;flex:0 0 21px;margin-top:1px}
+.liste{width:100%;border-collapse:collapse}
+.liste th{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--grau);text-align:left;padding:8px 6px;border-bottom:1px solid var(--linie)}
+.liste td{padding:10px 6px;border-bottom:1px solid #eef1f5;vertical-align:middle;font-size:14px}
+.badge{display:inline-block;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700}
+.b-offen{background:#fff4e0;color:#8a5a00}.b-ok{background:#e3f6ee;color:#0d6b47}.b-ab{background:#eef1f5;color:#5b6573}.b-rot{background:#fdecea;color:var(--rot)}
+.leer{color:var(--grau);text-align:center;padding:26px 10px}
+.teilen{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.teilen .knopf{width:100%}
+.wa{background:#25D366}.sms{background:#2f6fde}.mail{background:var(--navy)}
+.linkfeld{display:flex;gap:8px;margin-top:10px}
+.linkfeld input{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+/* Startseite */
+.held{background:linear-gradient(135deg,#0B2238 0%,#123a5a 60%,#0F8A7E 140%);color:#fff;border-radius:20px;padding:34px 24px;margin-bottom:18px;position:relative;overflow:hidden}
+.held h1{color:#fff;font-size:30px;line-height:1.18;margin:0 0 12px;max-width:620px}
+.held p{font-size:17px;line-height:1.5;color:#d7e3ef;max-width:600px;margin:0 0 20px}
+.held .reihe .knopf.zwei{background:rgba(255,255,255,.12);color:#fff}
+.vorteil{display:flex;gap:12px;align-items:flex-start}
+.vorteil .ic{flex:0 0 40px;height:40px;border-radius:11px;background:var(--teal2);display:flex;align-items:center;justify-content:center;font-size:20px}
+.vorteil b{display:block;color:var(--navy);margin-bottom:3px}
+.preis{border:2px solid var(--linie);border-radius:16px;padding:18px;background:#fff;display:flex;flex-direction:column}
+.preis.top{border-color:var(--teal)}
+.preis .betrag{font-size:30px;font-weight:800;color:var(--navy);margin:6px 0 0}
+.preis ul{padding-left:18px;line-height:1.7;margin:10px 0 16px;flex:1}
+.schritte{counter-reset:s;list-style:none;padding:0;margin:0}
+.schritte li{counter-increment:s;display:flex;gap:12px;margin:0 0 12px;align-items:flex-start;line-height:1.45}
+.schritte li:before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+footer.fuss{text-align:center;color:var(--grau);font-size:13px;padding:10px 16px 30px}
+footer.fuss a{color:var(--grau);margin:0 7px}
+/* Rechtstexte */
+.recht h1{font-size:23px}.recht h2{font-size:17px;margin:22px 0 8px;color:var(--navy)}.recht h3{font-size:15px}
+.recht p,.recht li{line-height:1.55}.recht table{border-collapse:collapse;width:100%;font-size:13.5px}
+.recht td,.recht th{border:1px solid var(--linie);padding:7px;text-align:left;vertical-align:top}
+.rechtbox{max-height:220px;overflow:auto;border:1px solid var(--linie);border-radius:10px;padding:4px 14px;font-size:13.5px;background:#fafbfc}
+/* Modal */
+.modal{position:fixed;inset:0;background:rgba(11,34,56,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal .karte{max-width:640px;width:100%;max-height:92vh;overflow:auto;margin:0}
+/* Chat */
+#chatKnopf{position:fixed;right:16px;bottom:16px;z-index:150;background:var(--navy);color:#fff;border:0;border-radius:30px;padding:13px 18px;font-weight:700;box-shadow:0 6px 20px rgba(11,34,56,.3)}
+#chat{position:fixed;right:16px;bottom:16px;z-index:160;width:370px;max-width:calc(100vw - 20px);height:540px;max-height:calc(100vh - 40px);background:#fff;border-radius:18px;box-shadow:0 12px 40px rgba(11,34,56,.35);display:none;flex-direction:column;overflow:hidden}
+#chat.offen{display:flex}
+#chat .kopf{background:var(--navy);color:#fff;padding:13px 15px;display:flex;align-items:center;gap:10px}
+#chat .kopf b{flex:1}
+#chat .kopf button{background:none;border:0;color:#fff;font-size:22px;line-height:1}
+#chatVerlauf{flex:1;overflow:auto;padding:12px;background:#f6f8fa}
+.bl{max-width:86%;padding:9px 12px;border-radius:14px;margin:0 0 8px;line-height:1.45;font-size:14px;white-space:pre-wrap}
+.bl.bot{background:#fff;border:1px solid var(--linie);border-bottom-left-radius:4px}
+.bl.ich{background:var(--teal);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.vorschlaege{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.vorschlaege button{background:#fff;border:1px solid var(--teal);color:var(--teal);border-radius:16px;padding:5px 10px;font-size:12.5px}
+#chat form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--linie)}
+#chat form input{padding:10px}
+#chat .support{border:0;background:#fff4e0;color:#7a4b00;font-weight:700;padding:9px;font-size:13.5px}
+/* Unterschrift */
+.dok p{line-height:1.5}
+.dkopf{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.dkopf img{max-height:100px;max-width:min(320px,62vw)}
+.dkopf .t{text-align:right}.dkopf .t b{font-size:26px;color:var(--navy);display:block}.dkopf .t span{font-size:11px;font-weight:700;color:var(--teal);letter-spacing:2px}
+.akz{height:4px;background:var(--teal);margin:10px 0 14px;border-radius:2px}
+.boxen2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dbox{background:#fff;border:1px solid #cdd5df;border-radius:10px;padding:11px 13px}
+.dbox.ak{border-left:4px solid var(--teal)}
+.dbox .bt{font-size:11px;font-weight:800;color:var(--teal);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.dbox table td{padding:2px 8px 2px 0;font-size:14px;vertical-align:top}.dbox table td:first-child{color:var(--grau);white-space:nowrap}
+.punkt{display:flex;gap:10px;margin:8px 0}.punkt .n{font-weight:800;color:var(--teal);font-size:17px;flex:0 0 18px}
+.widerruf{background:#fff8e6;border:1px solid #f2d9a0;border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.45;font-size:14px}
+.vorschau{display:flex;align-items:center;justify-content:center;border:2px dashed var(--teal);border-radius:12px;background:#f4fbfa;height:150px;color:var(--teal);font-weight:700;font-size:17px;text-align:center;padding:10px;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.vorschau img{max-width:100%;max-height:100%}
+#overlay{display:none;position:fixed;inset:0;z-index:9999;background:#fff;flex-direction:column}
+#overlay.offen{display:flex}
+.ovkopf{padding:12px 16px;border-bottom:1px solid #e3e7ec;font-weight:700;color:var(--navy);font-size:17px}
+.ovkopf small{display:block;font-weight:400;color:var(--grau);font-size:13px;margin-top:2px}
+.ovflaeche{position:relative;flex:1;margin:12px;border:2px dashed #9aa6b4;border-radius:12px;touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+.ovflaeche canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+.padhinweis{position:absolute;left:0;right:0;top:45%;text-align:center;color:#9aa6b4;pointer-events:none;font-size:16px}
+.padlinie{position:absolute;left:20px;right:20px;bottom:28%;border-top:1px solid #c8cfd8;pointer-events:none}
+.ovfuss{display:flex;gap:10px;padding:0 12px 14px}
+.ovfuss button{flex:1;border:0;border-radius:12px;font-size:16px;font-weight:700;padding:15px}
+.k2{background:#eef1f5;color:var(--navy)}.k1{background:var(--teal);color:#fff}
+.fertig{text-align:center;padding:34px 18px}
+.haken{width:64px;height:64px;border-radius:50%;background:var(--teal);color:#fff;font-size:36px;line-height:64px;margin:0 auto 14px}
+.laden{text-align:center;color:var(--grau);padding:50px 0}
+@media (max-width:760px){
+  .menue{display:block}
+  .nav{display:none;position:absolute;left:0;right:0;top:100%;background:var(--navy);flex-direction:column;padding:8px 12px 14px}
+  .nav.offen{display:flex}
+  .zwei-sp,.boxen2{grid-template-columns:1fr}
+  .held h1{font-size:25px}
+  .liste .weg{display:none}
+  #chat{right:10px;bottom:10px}
+}
+@media print{header,#chatKnopf,#chat,.testband{display:none}}
+</style>
+</head>
+<body>
+<div class="testband" id="testband">TESTBETRIEB – noch nicht freigegeben, bitte nur mit Testdaten nutzen</div>
+<header class="leiste" id="leiste">
+  <div class="innen">
+    <a class="marke" href="#/" id="markeLink"><img src="icon.svg" alt=""><span>Vollmacht mit Leo<small>für Energievertriebler</small></span></a>
+    <button class="menue" id="menueKnopf" aria-label="Menü">☰</button>
+    <nav class="nav" id="nav"></nav>
+  </div>
+</header>
+<main id="inhalt"><div class="laden">Lädt …</div></main>
+<footer class="fuss" id="fuss">
+  <a href="#/recht/impressum">Impressum</a><a href="#/recht/datenschutz">Datenschutz</a><a href="#/recht/agb">AGB</a><a href="#/recht/avv">AV-Vertrag</a>
+</footer>
+<button id="chatKnopf" type="button">💬 Hilfe</button>
+<div id="chat" role="dialog" aria-label="Hilfe-Chat">
+  <div class="kopf"><span>🤖</span><b>Hilfe-Assistent</b><button type="button" id="chatZu" aria-label="Schließen">×</button></div>
+  <div id="chatVerlauf"></div>
+  <button type="button" class="support" id="chatSupport">✉️ Nachricht an den Support</button>
+  <form id="chatForm"><input id="chatEingabe" placeholder="Frage eingeben …" autocomplete="off" maxlength="500"><button class="knopf klein" type="submit">Senden</button></form>
+</div>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="config.js"></script>
+<script src="recht.js"></script>
+<script src="mailvorlage.js"></script>
+<script src="sign.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

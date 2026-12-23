@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>/* Basis-Pfad setzen, damit auch Links wie …/firmenname/CODE funktionieren */
+(function () { var r = /github\.io$/.test(location.hostname) ? '/vollmacht-plattform/' : '/'; document.write('<base href="' + r + '">'); window.APP_ROOT = location.origin + r; })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vollmacht mit Leo</title>
 <meta name="description" content="Vollmachten für Energievertriebler – per Link verschicken, Kunde unterschreibt mit dem Finger.">
@@ -110,11 +112,11 @@ footer.fuss a{color:var(--grau);margin:0 7px}
 /* Unterschrift */
 .dok p{line-height:1.5}
 .dkopf{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-.dkopf img{max-height:70px;max-width:260px}
+.dkopf img{max-height:100px;max-width:min(320px,62vw)}
 .dkopf .t{text-align:right}.dkopf .t b{font-size:26px;color:var(--navy);display:block}.dkopf .t span{font-size:11px;font-weight:700;color:var(--teal);letter-spacing:2px}
 .akz{height:4px;background:var(--teal);margin:10px 0 14px;border-radius:2px}
 .boxen2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.dbox{background:#f3f6f9;border:1px solid var(--linie);border-radius:10px;padding:11px 13px}
+.dbox{background:#fff;border:1px solid #cdd5df;border-radius:10px;padding:11px 13px}
 .dbox.ak{border-left:4px solid var(--teal)}
 .dbox .bt{font-size:11px;font-weight:800;color:var(--teal);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
 .dbox table td{padding:2px 8px 2px 0;font-size:14px;vertical-align:top}.dbox table td:first-child{color:var(--grau);white-space:nowrap}

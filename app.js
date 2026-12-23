@@ -37,6 +37,9 @@
       'Password should be at least 6 characters.': 'Das Passwort ist zu kurz.',
       'Failed to fetch': 'Keine Verbindung zum Server. Bitte Internet prüfen.',
     };
+    if (/profile_link_name_eindeutig/.test(m)) return 'Dieser Link-Name ist schon vergeben. Bitte einen anderen wählen.';
+    if (/profile_link_name_check/.test(m)) return 'Link-Name: nur Kleinbuchstaben, Zahlen und Bindestriche (3–40 Zeichen), keine reservierten Wörter.';
+    if (/farbe_.*_check/.test(m)) return 'Bitte eine gültige Farbe wählen.';
     return map[m] || m;
   }
   function telefonWa(tel) {
@@ -44,7 +47,7 @@
     if (n.indexOf('+') === 0) n = n.slice(1); else if (n.indexOf('00') === 0) n = n.slice(2); else if (n.indexOf('0') === 0) n = '49' + n.slice(1);
     return n;
   }
-  function signLink(code) { return C.APP_URL + '?k=' + code; }
+  function signLink(code) { var n = konto && konto.profil && konto.profil.link_name; return n ? C.APP_URL + n + '/' + code : C.APP_URL + '?k=' + code; }
   function kopieren(text, knopf) {
     function ok() { if (knopf) { var t = knopf.textContent; knopf.textContent = 'Kopiert ✓'; setTimeout(function () { knopf.textContent = t; }, 1500); } }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, alt); else alt();
@@ -118,11 +121,15 @@
   nav.addEventListener('click', function () { nav.classList.remove('offen'); });
 
   async function route() {
-    var code = new URLSearchParams(location.search).get('k');
+    var code = new URLSearchParams(location.search).get('k'), linkName = null;
+    // Pfad-Links: …/firmenname/CODE oder …/CODE
+    var teilePfad = location.pathname.slice(new URL(C.APP_URL).pathname.length).split('/').filter(Boolean);
+    if (!code && teilePfad.length === 2 && /^[A-Za-z0-9]{10}$/.test(teilePfad[1])) { linkName = teilePfad[0].toLowerCase(); code = teilePfad[1]; }
+    else if (!code && teilePfad.length === 1 && /^[A-Za-z0-9]{10}$/.test(teilePfad[0])) code = teilePfad[0];
     if (code) {
       $('#leiste').style.display = 'none'; $('#chatKnopf').style.display = 'none'; $('#testband').style.display = '';
       $('#fuss').style.display = 'none';
-      if (window.zeigeUnterschrift) return window.zeigeUnterschrift(code, el);
+      if (window.zeigeUnterschrift) return window.zeigeUnterschrift(code, el, linkName);
       el.innerHTML = '<div class="karte">Die Seite konnte nicht geladen werden.</div>'; return;
     }
     var h = (location.hash || '#/').replace(/^#/, '');
@@ -350,7 +357,7 @@
       art: art === 'erinnern' ? 'erinnern' : 'neu', kunde: v.kunde_name, link: signLink(v.code),
       gueltigBis: v.gueltig_bis ? datum(v.gueltig_bis) : '',
       bev: { name: bevAnzeigename(), person: (p.firma || '').trim() ? p.name : '', strasse: p.strasse, plz_ort: p.plz_ort, telefon: p.telefon },
-      signatur: p.signatur || '',
+      signatur: p.signatur || '', farbe: p.farbe_akzent, farbeDunkel: p.farbe_dunkel,
       logoUrl: konto.profil.hat_logo ? C.SUPABASE_URL + '/functions/v1/vollmacht?logo=' + v.code : '',
     });
   }
@@ -421,7 +428,14 @@
     el.innerHTML = kopfHinweise() +
       (fehltProfil ? '<div class="warnung">Bitte zuerst unter <a href="#/einstellungen">Einstellungen</a> deine Daten als Bevollmächtigter eintragen.</div>' : '') +
       '<div class="karte" id="neuKarte"><h2>Neue Vollmacht</h2>' +
-      '<form id="nf"><div class="zwei-sp">' +
+      '<form id="nf">' +
+      '<label class="feld">Kundentyp *</label><div class="reihe" id="ktyp" style="gap:8px">' +
+      '<label class="check" style="margin:0;border:1px solid var(--linie);border-radius:10px;padding:10px 14px"><input type="radio" name="ktyp" value="gewerbe" checked><span><b>Gewerbe</b></span></label>' +
+      '<label class="check" style="margin:0;border:1px solid var(--linie);border-radius:10px;padding:10px 14px"><input type="radio" name="ktyp" value="privat"><span><b>Privat</b></span></label></div>' +
+      '<div id="privatHinweis" style="display:none"><div class="warnung" style="margin-bottom:0"><b>Privatkunde:</b> Viele Energieanbieter akzeptieren bei Privatkunden keine Vollmacht zum Vertragsabschluss. ' +
+      'Die Privat-Vollmacht erlaubt deshalb nur Auskunft, Angebote und die <b>Kündigung</b> bestehender Verträge – den neuen Vertrag schließt der Kunde selbst ab.' +
+      '<label class="check" style="margin:10px 0 0"><input type="checkbox" id="privatOk"><span>Ich habe geprüft, dass der Energieanbieter für diesen Privatkunden Vollmachten in dieser Form akzeptiert. Die Verantwortung dafür liegt bei mir. *</span></label></div></div>' +
+      '<div class="zwei-sp">' +
       '<div><label class="feld">Name / Firma des Kunden *</label><input id="kName" required maxlength="200"></div>' +
       '<div><label class="feld">Telefon (für WhatsApp/SMS)</label><input id="kTel" type="tel" maxlength="50"></div>' +
       '<div><label class="feld">Straße und Hausnummer</label><input id="kStr" maxlength="200"></div>' +
@@ -442,19 +456,23 @@
       e.preventDefault();
       var k = $('button[type=submit]', this), fe = $('#nfe'); fe.textContent = ''; k.disabled = true;
       var zusatz = {}; $$('[data-z]').forEach(function (i) { if (i.value.trim()) zusatz[i.getAttribute('data-z')] = i.value.trim(); });
+      var typ = ($('input[name=ktyp]:checked') || {}).value || 'gewerbe';
+      if (typ === 'privat' && !$('#privatOk').checked) { fe.textContent = 'Bitte bestätige bei Privatkunden, dass du die Annahme beim Anbieter geprüft hast.'; k.disabled = false; return; }
       var r = await sb.from('vollmachten').insert({
+        kundentyp: typ, privat_bestaetigung: typ === 'privat' && $('#privatOk').checked,
         kunde_name: $('#kName').value.trim(), kunde_telefon: $('#kTel').value.trim(), kunde_strasse: $('#kStr').value.trim(),
         kunde_plz_ort: $('#kOrt').value.trim(), kunde_email: $('#kMail').value.trim(), zusatzdaten: zusatz,
       }).select('id, code, kunde_name, kunde_telefon, kunde_email, gueltig_bis').single();
       k.disabled = false;
       if (r.error) { fe.textContent = fehlerText(r.error); return; }
-      this.reset();
+      this.reset(); $('#privatHinweis').style.display = 'none';
       var g = $('#geteilt');
       g.innerHTML = '<div class="hinweis" style="margin-top:16px"><b>✓ Link für ' + esc(r.data.kunde_name) + ' ist fertig.</b> Jetzt verschicken:</div>' + teilenHtml(r.data, 'neu');
       teilenAktivieren(g, r.data, 'neu');
       g.scrollIntoView({ behavior: 'smooth', block: 'center' });
       dashboardListe();
     };
+    $$('input[name=ktyp]').forEach(function (r) { r.onchange = function () { $('#privatHinweis').style.display = $('input[name=ktyp]:checked').value === 'privat' ? '' : 'none'; }; });
     var filter = 'alle';
     $$('#filter button').forEach(function (b) {
       b.onclick = function () { filter = b.getAttribute('data-f'); $$('#filter button').forEach(function (x) { x.classList.toggle('zwei', x !== b); }); zeichnen(); };
@@ -486,11 +504,11 @@
     if (st === 'unterschrieben') k.push(['widerruf', 'Widerruf eintragen']);
     if (st === 'abgelaufen') k.push(['neu', 'Neu senden']);
     k.push(['details', '…']);
-    return '<tr' + (st === 'widerrufen' ? ' style="background:#fff5f4"' : '') + '><td><b>' + esc(v.kunde_name) + '</b><div class="klein">' + esc(v.kunde_plz_ort || v.kunde_telefon || '') + '</div></td><td>' + badge + '</td><td class="weg klein">' + datum(v.erstellt_am) + '</td>' +
+    return '<tr' + (st === 'widerrufen' ? ' style="background:#fff5f4"' : '') + '><td><b>' + esc(v.kunde_name) + '</b> <span class="badge b-ab" style="font-size:10.5px;padding:1px 7px">' + (v.kundentyp === 'privat' ? 'Privat' : 'Gewerbe') + '</span><div class="klein">' + esc(v.kunde_plz_ort || v.kunde_telefon || '') + '</div></td><td>' + badge + '</td><td class="weg klein">' + datum(v.erstellt_am) + '</td>' +
       '<td style="text-align:right"><div class="reihe" style="justify-content:flex-end;gap:6px">' + k.map(function (x) { return '<button class="knopf klein ' + (x[0] === 'pdf' || x[0] === 'teilen' ? '' : 'zwei') + '" data-akt="' + x[0] + '" data-id="' + v.id + '">' + x[1] + '</button>'; }).join('') + '</div></td></tr>';
   }
   async function dashboardListe() {
-    var r = await sb.from('vollmachten').select('id, code, kunde_name, kunde_strasse, kunde_plz_ort, kunde_telefon, kunde_email, zusatzdaten, status, erstellt_am, gueltig_bis, unterschrieben_am, unterschrift_ort, pdf_sha256, erinnert_am, erinnerungen, widerrufen_am, widerruf_durch, widerruf_grund').order('erstellt_am', { ascending: false }).limit(1000);
+    var r = await sb.from('vollmachten').select('id, code, kunde_name, kunde_strasse, kunde_plz_ort, kunde_telefon, kunde_email, zusatzdaten, status, kundentyp, erstellt_am, gueltig_bis, unterschrieben_am, unterschrift_ort, pdf_sha256, erinnert_am, erinnerungen, widerrufen_am, widerruf_durch, widerruf_grund').order('erstellt_am', { ascending: false }).limit(1000);
     if (r.error) { var l = $('#liste'); if (l) l.innerHTML = '<div class="fehler">' + esc(fehlerText(r.error)) + '</div>'; return; }
     vollmachtCache = r.data || [];
     if (dashboardListe.zeichnen && $('#liste')) dashboardListe.zeichnen();
@@ -520,13 +538,14 @@
         mm.remove(); dashboardListe();
       };
     } else if (a === 'neu') {
+      var rad = $('input[name=ktyp][value="' + (v.kundentyp || 'gewerbe') + '"]'); if (rad) { rad.checked = true; rad.onchange(); }
       $('#kName').value = v.kunde_name; $('#kTel').value = v.kunde_telefon; $('#kStr').value = v.kunde_strasse;
       $('#kOrt').value = v.kunde_plz_ort; $('#kMail').value = v.kunde_email;
       $$('[data-z]').forEach(function (i) { i.value = (v.zusatzdaten || {})[i.getAttribute('data-z')] || ''; });
       $('#neuKarte').scrollIntoView({ behavior: 'smooth' });
     } else if (a === 'details') {
       var z = v.zusatzdaten || {};
-      var zeilen = [['Dokument-ID', v.code], ['Kunde', v.kunde_name], ['Anschrift', [v.kunde_strasse, v.kunde_plz_ort].filter(Boolean).join(', ')], ['Telefon', v.kunde_telefon], ['E-Mail', v.kunde_email]]
+      var zeilen = [['Dokument-ID', v.code], ['Kundentyp', v.kundentyp === 'privat' ? 'Privat (Annahme durch Anbieter vom Absender bestätigt)' : 'Gewerbe'], ['Kunde', v.kunde_name], ['Anschrift', [v.kunde_strasse, v.kunde_plz_ort].filter(Boolean).join(', ')], ['Telefon', v.kunde_telefon], ['E-Mail', v.kunde_email]]
         .concat(Object.keys(z).map(function (k) { return [ZUSATZ[k] || k, z[k]]; }))
         .concat([['Erstellt', datum(v.erstellt_am, true)], ['Gültig bis', datum(v.gueltig_bis, true)], ['Unterschrieben', v.unterschrieben_am ? datum(v.unterschrieben_am, true) + ' in ' + (v.unterschrift_ort || '') : '–'],
           ['Prüfsumme', v.pdf_sha256 || '–'], ['Widerrufen', v.widerrufen_am ? datum(v.widerrufen_am, true) + (v.widerruf_grund ? ' – ' + v.widerruf_grund : '') : '–']]);
@@ -560,9 +579,24 @@
       '<div><label class="feld">Telefon * (für Rückfragen und Widerruf)</label><input id="pTel" value="' + esc(p.telefon) + '" required maxlength="50"></div>' +
       '<div><label class="feld">Unterschriebene Vollmachten per E-Mail an</label><input id="pMail" type="email" value="' + esc(p.empfaenger_email) + '" maxlength="200"></div>' +
       '</div><label class="feld">Logo (PNG oder JPG, wird automatisch verkleinert)</label>' +
-      '<div class="reihe"><div id="logoVor" style="min-height:60px;display:flex;align-items:center">' + (logo ? '<img src="' + esc(logo) + '" style="max-height:60px;max-width:240px">' : '<span class="klein">Kein Logo – dann steht dein Name groß im Kopf.</span>') + '</div>' +
+      '<div class="reihe"><div id="logoVor" style="min-height:60px;display:flex;align-items:center">' + (logo ? '<img src="' + esc(logo) + '" style="max-height:90px;max-width:300px">' : '<span class="klein">Kein Logo – dann steht dein Name groß im Kopf.</span>') + '</div>' +
       '<label class="knopf zwei klein" style="cursor:pointer">Logo wählen<input type="file" id="logoDatei" accept="image/png,image/jpeg" style="display:none"></label>' +
       (logo ? '<button type="button" class="knopf zwei klein" id="logoWeg">Logo entfernen</button>' : '') + '</div>' +
+      '<h3 style="margin-top:22px">🎨 Dein Auftritt (Branding)</h3><p class="klein">So sehen deine Kunden die Vollmacht – Link, Farben, Rahmen und Texte. Die 5 Punkte der Vollmacht bleiben für alle gleich.</p>' +
+      '<label class="feld">Eigener Link-Name</label><div class="reihe" style="gap:6px;flex-wrap:nowrap"><span class="klein" style="white-space:nowrap">' + esc(C.APP_URL.replace(/^https?:\/\//, '')) + '</span>' +
+      '<input id="pLink" maxlength="40" placeholder="z. B. energieberatung-oberberg" value="' + esc(p.link_name || '') + '" style="flex:1;min-width:120px"></div>' +
+      '<div class="klein" id="linkInfo" style="margin-top:4px">Nur Kleinbuchstaben, Zahlen und Bindestriche. Leer lassen = Standard-Link.</div>' +
+      '<div class="zwei-sp"><div><label class="feld">Hauptfarbe (Linien, Knöpfe)</label><div class="reihe" style="gap:8px"><input type="color" id="pAkzent" value="' + esc(p.farbe_akzent || '#0F8A7E') + '" style="width:56px;height:42px;padding:2px">' +
+      [['#0F8A7E', 'Grün'], ['#1d4ed8', 'Blau'], ['#c2410c', 'Orange'], ['#b91c1c', 'Rot'], ['#7e22ce', 'Lila'], ['#111827', 'Schwarz']].map(function (f) {
+        return '<button type="button" class="farbwahl" data-f="' + f[0] + '" title="' + f[1] + '" style="width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c8cfd8;background:' + f[0] + '"></button>';
+      }).join('') + '</div></div>' +
+      '<div><label class="feld">Textfarbe (Überschriften)</label><input type="color" id="pDunkel" value="' + esc(p.farbe_dunkel || '#0B2238') + '" style="width:56px;height:42px;padding:2px"></div>' +
+      '<div><label class="feld">Umrandung der Vollmacht</label><select id="pRahmen">' +
+      [['keiner', 'Keine'], ['duenn', 'Dünne graue Linie'], ['akzent', 'Farbiger Rahmen'], ['doppelt', 'Doppelter Rahmen']].map(function (r) { return '<option value="' + r[0] + '"' + (p.rahmen === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label class="feld">Untertitel unter „Vollmacht“</label><input id="pUntertitel" maxlength="40" value="' + esc(p.untertitel || 'Energieversorgung') + '"></div></div>' +
+      '<label class="feld">Begrüßung auf der Unterschriftsseite (optional)</label><textarea id="pBegr" maxlength="300" style="min-height:70px" placeholder="z. B. Schön, dass Sie sich für uns entschieden haben! Bitte prüfen Sie kurz Ihre Daten.">' + esc(p.begruessung || '') + '</textarea>' +
+      '<label class="feld">Fußzeile auf der Vollmacht (optional)</label><input id="pFuss" maxlength="120" placeholder="z. B. www.ihre-website.de · Mo–Fr 9–18 Uhr" value="' + esc(p.fusszeile || '') + '">' +
+      '<label class="feld">Vorschau</label><div id="designVor"></div>' +
       '<h3 style="margin-top:20px">E-Mail-Signatur</h3><p class="klein">Name, Firma, Adresse, Telefon und Logo kommen automatisch in jede E-Mail. Hier kannst du Zusatzzeilen ergänzen, z. B. Website, Öffnungszeiten oder Instagram (max. 8 Zeilen).</p>' +
       '<textarea id="pSig" maxlength="1000" style="min-height:90px" placeholder="www.energiemitleo.de&#10;Mo–Fr 9–18 Uhr">' + esc(p.signatur || '') + '</textarea>' +
       '<button type="button" class="knopf klein zwei" id="sigVor" style="margin-top:8px">👁 Vorschau der E-Mail</button>' +
@@ -582,20 +616,49 @@
       var f = this.files[0]; if (!f) return;
       var img = new Image();
       img.onload = function () {
-        var s = Math.min(1, 700 / img.width, 220 / img.height);
+        var s = Math.min(1, 900 / img.width, 300 / img.height);
         var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         neuesLogo = c.toDataURL('image/png');
         if (neuesLogo.length > 390000) neuesLogo = c.toDataURL('image/jpeg', 0.85);
-        $('#logoVor').innerHTML = '<img src="' + neuesLogo + '" style="max-height:60px;max-width:240px">';
+        $('#logoVor').innerHTML = '<img src="' + neuesLogo + '" style="max-height:90px;max-width:300px">';
+        designVorschau();
         URL.revokeObjectURL(img.src);
       };
       img.src = URL.createObjectURL(f);
     };
+    function designVorschau() {
+      var a = $('#pAkzent').value, n = $('#pDunkel').value, r = $('#pRahmen').value;
+      var rand = r === 'duenn' ? '1px solid #cdd5df' : r === 'akzent' ? '2.5px solid ' + a : r === 'doppelt' ? '4px double ' + a : '1px dashed #e3e7ec';
+      var name = $('#pFirma').value.trim() || $('#pName').value.trim() || 'Dein Name';
+      var lg = neuesLogo !== undefined ? neuesLogo : logo;
+      $('#designVor').innerHTML = '<div style="border:' + rand + ';border-radius:8px;padding:16px;background:#fff;max-width:560px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        (lg ? '<img src="' + esc(lg) + '" style="max-height:70px;max-width:240px">' : '<b style="color:' + n + ';font-size:16px">' + esc(name) + '</b>') +
+        '<div style="text-align:right"><div style="font-size:22px;font-weight:800;color:' + n + '">Vollmacht</div><div style="font-size:9px;font-weight:700;letter-spacing:2px;color:' + a + '">' + esc(($('#pUntertitel').value || 'Energieversorgung').toUpperCase()) + '</div></div></div>' +
+        '<div style="height:4px;background:' + a + ';margin:10px 0"></div>' +
+        '<div style="font-size:12px;color:#333">Hiermit bevollmächtige ich … für alle meine <b>bestehenden und zukünftigen Lieferstellen</b>.</div>' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1;border:1px solid #cdd5df;padding:6px;font-size:10px;color:' + a + ';font-weight:700">VOLLMACHTGEBER</div>' +
+        '<div style="flex:1;border:1px solid #cdd5df;border-left:4px solid ' + a + ';padding:6px;font-size:10px;color:' + a + ';font-weight:700">BEVOLLMÄCHTIGTER</div></div>' +
+        ($('#pFuss').value.trim() ? '<div style="text-align:center;font-size:10px;color:#7a8492;margin-top:10px">' + esc($('#pFuss').value.trim()) + '</div>' : '') + '</div>' +
+        '<div class="klein" style="margin-top:6px">Dein Link: <b>' + esc(C.APP_URL + ($('#pLink').value.trim().toLowerCase() ? $('#pLink').value.trim().toLowerCase() + '/' : '?k=') + 'Ab3dEf9h2K') + '</b></div>';
+    }
+    ['#pAkzent', '#pDunkel', '#pRahmen', '#pUntertitel', '#pFuss', '#pLink', '#pName', '#pFirma'].forEach(function (id) { $(id).addEventListener('input', designVorschau); });
+    $$('.farbwahl').forEach(function (b) { b.onclick = function () { $('#pAkzent').value = b.getAttribute('data-f'); designVorschau(); }; });
+    $('#pLink').addEventListener('change', async function () {
+      var v = this.value.trim().toLowerCase(), info = $('#linkInfo');
+      this.value = v;
+      if (!v) { info.textContent = 'Standard-Link wird verwendet.'; info.style.color = ''; return; }
+      if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(v) || /--/.test(v)) { info.textContent = 'Nur Kleinbuchstaben, Zahlen und einzelne Bindestriche, 3–40 Zeichen.'; info.style.color = 'var(--rot)'; return; }
+      var r = await sb.rpc('link_name_frei', { p_name: v });
+      info.textContent = r.data ? '✓ Frei – wird beim Speichern reserviert.' : 'Dieser Name ist schon vergeben.';
+      info.style.color = r.data ? 'var(--teal)' : 'var(--rot)';
+    });
+    designVorschau();
     $('#sigVor').onclick = function () {
       mailVorschau(window.mailVorlage({ art: 'neu', kunde: 'Max Mustermann', link: C.APP_URL + '?k=BEISPIEL00', gueltigBis: datum(new Date(Date.now() + 30 * 864e5).toISOString()),
         bev: { name: ($('#pFirma').value.trim() || $('#pName').value.trim()), person: $('#pFirma').value.trim() ? $('#pName').value.trim() : '', strasse: $('#pStr').value.trim(), plz_ort: $('#pOrt').value.trim(), telefon: $('#pTel').value.trim() },
-        signatur: $('#pSig').value, logoUrl: neuesLogo !== undefined ? (neuesLogo || '') : (logo || '') }));
+        signatur: $('#pSig').value, farbe: $('#pAkzent').value, farbeDunkel: $('#pDunkel').value, logoUrl: neuesLogo !== undefined ? (neuesLogo || '') : (logo || '') }));
     };
     if ($('#logoWeg')) $('#logoWeg').onclick = function () { neuesLogo = null; $('#logoVor').innerHTML = '<span class="klein">Logo wird beim Speichern entfernt.</span>'; };
     $('#pf').onsubmit = async function (e) {
@@ -604,6 +667,9 @@
         name: $('#pName').value.trim(), firma: $('#pFirma').value.trim(), strasse: $('#pStr').value.trim(), plz_ort: $('#pOrt').value.trim(),
         telefon: $('#pTel').value.trim(), empfaenger_email: $('#pMail').value.trim(),
         signatur: $('#pSig').value.trim(),
+        link_name: $('#pLink').value.trim().toLowerCase() || null,
+        farbe_akzent: $('#pAkzent').value, farbe_dunkel: $('#pDunkel').value, rahmen: $('#pRahmen').value,
+        untertitel: $('#pUntertitel').value.trim() || 'Energieversorgung', begruessung: $('#pBegr').value.trim(), fusszeile: $('#pFuss').value.trim(),
         zusatzfelder: $$('[data-zf]').filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-zf'); }),
       };
       if (neuesLogo !== undefined) upd.logo = neuesLogo;
